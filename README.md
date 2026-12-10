@@ -194,6 +194,12 @@ issue so the project can change.
   and a span of years names the years Geneteka has not indexed
   (`years_not_indexed`). The Poznań Project and BaSIA publish no comparable
   list: their zeros say less.
+- **A page of strangers is not an answer.** Geneteka can answer a client it
+  takes for a robot with made-up rows: random surnames, parishes from other
+  regions, years outside the span asked for. `geneteka_search` returns
+  `suspected_decoy` when almost no row on a page carries the surname
+  searched for, and withholds the rows. Stop searching Geneteka for a while;
+  the search's address opens in a browser.
 - **"Too many" is not a zero.** The Poznań Project shows no entries when a
   search matches too many; `poznan_search` returns `too_many_results` with
   the counts, so narrow it. BaSIA lists only the first 250 entries of a

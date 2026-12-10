@@ -6,7 +6,8 @@ deliberately ordinary: the surname Kowalski, searched in Kraków's St Mary's
 (Mariacki) parish, and the same surname in the Poznań Project and BaSIA. One
 user comment's author and e-mail address in a Poznań Project answer were
 replaced with placeholders, and the Poznań Project's name-group list was cut
-to fewer options.
+to fewer options. ``gt_s_podlaskie_kowalski_decoy.json`` was recorded on
+2026-12-10: a page of made-up rows Geneteka served to a client it had flagged.
 """
 
 from __future__ import annotations

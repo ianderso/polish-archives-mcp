@@ -100,9 +100,11 @@ class SiteError(RuntimeError):
     ``code`` says what kind of failure it was: ``no_response`` and
     ``timeout`` (``status`` 0), ``http_error``, ``rate_limited``,
     ``redirected`` (``location`` set), ``challenge`` (a bot check),
-    ``too_large``, ``not_an_image``, ``scan_unavailable``, or
+    ``too_large``, ``not_an_image``, ``scan_unavailable``,
     ``unexpected_answer`` when a site's page no longer has the shape the
-    server reads.
+    server reads, or ``suspected_decoy`` when a Geneteka page has the shape
+    but its rows do not match the search (made-up rows served to a client
+    taken for a robot).
     """
 
     def __init__(

@@ -10,6 +10,14 @@ release.
 
 ## [Unreleased]
 
+### Added
+
+- `geneteka_search` recognises a page of made-up rows, which Geneteka serves
+  with HTTP 200 to a client it takes for a robot, and answers
+  `suspected_decoy` instead of returning the rows as findings. The rows are
+  withheld and nothing is cached. A page is suspect when fewer than a fifth of
+  its rows (at least three) carry the stem of the surname searched for.
+
 ## [0.1.1] — 2026-10-11
 
 ### Changed

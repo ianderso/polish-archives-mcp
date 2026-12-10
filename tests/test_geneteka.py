@@ -292,6 +292,64 @@ async def test_an_outage_is_not_a_zero(served, sites):
     assert out["error"] == "upstream_error" and "not an empty result" in out["message"]
 
 
+DECOY = "gt_s_podlaskie_kowalski_decoy.json"
+
+
+@pytest.mark.parametrize(
+    ("surname", "stem"),
+    [("Kowalski", "kowal"), ("Kowalska", "kowal"), ("Szczęsny", "szcze"), ("Łoś", "los"),
+     ("Wilk", "wil"), ("Nowak", "now")],
+)  # fmt: skip
+def test_a_surname_stem_drops_the_ending_and_the_diacritics(surname, stem):
+    assert geneteka.surname_stem(surname) == stem
+
+
+@pytest.mark.parametrize(
+    ("name", "bdm", "surname", "surname2"),
+    [
+        ("gt_b_krakow_mariacki_kowalski_p1.json", "B", "Kowalski", ""),
+        ("gt_m_krakow_mariacki_kowalski.json", "S", "Kowalski", ""),
+        ("gt_d_krakow_mariacki_kowalski_exact.json", "D", "Kowalski", ""),
+        ("gt_b_malopolskie_kowalski_kajetan.json", "B", "Kowalski", ""),
+        ("gt_m_krakow_mariacki_kowalski.json", "S", "Qwxzyk", "Kowalska"),
+    ],
+)
+def test_a_genuine_page_is_not_taken_for_a_decoy(name, bdm, surname, surname2):
+    rows = geneteka.parse_search(raw_fixture(name), bdm)["rows"]
+    assert geneteka.decoy_signs(rows, [surname, surname2], 1800, 1900) is None
+
+
+def test_a_recorded_decoy_page_is_recognised():
+    rows = geneteka.parse_search(raw_fixture(DECOY), "S")["rows"]
+    signs = geneteka.decoy_signs(rows, ["Kowalski", ""], 1880, 1900)
+    assert signs == {"rows": 8, "with_surname": 0, "outside_years": 6}
+
+
+def test_a_surname_in_a_field_name_or_a_note_label_does_not_count():
+    rows = [{"year": 1850, "act": "1", "surname": "Nowak", "notes": ["surname: Uwagi: brak"]}] * 3
+    assert geneteka.decoy_signs(rows, ["Surma", ""], None, None) is not None
+
+
+def test_too_few_rows_are_not_judged():
+    rows = geneteka.parse_search(raw_fixture(DECOY), "S")["rows"][:2]
+    assert geneteka.decoy_signs(rows, ["Kowalski", ""], 1880, 1900) is None
+
+
+async def test_a_decoy_page_is_an_error_withheld_and_not_cached(served, sites):
+    route = geneteka_site(sites, search=raw_fixture(DECOY))
+    for _ in range(2):
+        out = await call_tool(
+            "geneteka_search", record_type="M", surname="Kowalski", region="10pl",
+            year_from=1880, year_to=1900, exact=True,
+        )  # fmt: skip
+        assert out["error"] == "suspected_decoy" and "rows" not in out
+        assert "0 of the 8 rows" in out["message"] and "6 fall outside" in out["message"]
+        assert "not evidence" in out["message"] and "index.php?" in out["message"]
+    assert route.call_count == 2
+    status = await call_tool("cache_status")
+    assert status["last_error"]["error"] == "suspected_decoy"
+
+
 async def test_an_unreadable_answer_is_not_cached(served, sites):
     route = geneteka_site(sites, search="<html>Przerwa techniczna</html>")
     for _ in range(2):

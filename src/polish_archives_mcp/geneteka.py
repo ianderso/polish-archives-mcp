@@ -23,7 +23,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from .client import SiteError
-from .text import text, tidy
+from .text import fold, text, tidy
 
 BASE = "https://geneteka.genealodzy.pl/"
 COVERAGE_URL = BASE + "rejestry.php?lang=pol"
@@ -299,6 +299,71 @@ def _row(row: list, columns: tuple[str, ...]) -> dict[str, Any]:
     if finder:
         out["geneteka_id"] = finder
     return out
+
+
+#: Least rows a page must hold before it is judged; fewer say too little.
+DECOY_MIN_ROWS = 3
+#: A page is suspect when fewer than this share of its rows carry the
+#: surname searched for. Geneteka's close-form matches still share the
+#: surname's stem, so a genuine page sits far above it; the made-up pages
+#: observed carried it in none.
+DECOY_MAX_SHARE = 0.2
+
+
+def surname_stem(surname: str) -> str:
+    """The part of a surname its forms share: folded, without the ending.
+
+    ``Kowalski`` and ``Kowalska`` share ``kowal``; ``Szczęsny`` and
+    ``Szczęsna`` share ``szcze``. At least three letters are kept.
+    """
+    folded = re.sub(r"[^a-z]", "", fold(surname))
+    return folded[: max(3, len(folded) - 3)]
+
+
+def decoy_signs(
+    rows: list[dict[str, Any]],
+    surnames: list[str],
+    year_from: int | None,
+    year_to: int | None,
+) -> dict[str, Any] | None:
+    """Whether a page of rows looks made up rather than found.
+
+    Geneteka has been seen answering a client it takes for a robot with HTTP
+    200 and pages of invented rows: random surnames, parishes from other
+    regions, years outside the span asked for, and a total in the tens of
+    thousands. Every row of a genuine answer names someone with the surname
+    searched for (as the person, a parent, a spouse or an other surname), so
+    a page where almost none does is not the index. Returns the evidence when
+    the page is suspect, else None.
+    """
+    stems = [s for s in (surname_stem(n) for n in surnames if n.strip()) if s]
+    if not stems or len(rows) < DECOY_MIN_ROWS:
+        return None
+    carrying = sum(1 for row in rows if any(stem in _people_text(row) for stem in stems))
+    if carrying >= DECOY_MAX_SHARE * len(rows):
+        return None
+    first, last = year_from or 0, year_to or 10_000
+    outside = sum(
+        1 for row in rows if isinstance(row.get("year"), int) and not first <= row["year"] <= last
+    )
+    return {"rows": len(rows), "with_surname": carrying, "outside_years": outside}
+
+
+#: Row fields that name no one: where the book is, and the row's addresses.
+_NOT_PEOPLE = ("year", "act", "custodian", "custodian_address", "scan_links", "geneteka_id")
+_LABELS = "|".join(sorted({c for cs in COLUMNS.values() for c in cs}))
+_COLUMN_LABEL = re.compile(rf"^(?:{_LABELS}): ")
+
+
+def _people_text(row: dict[str, Any]) -> str:
+    """A row's names, places and notes as one folded string, without field names."""
+    parts: list[str] = []
+    for key, value in row.items():
+        if key in _NOT_PEOPLE:
+            continue
+        values = value if isinstance(value, list) else [value]
+        parts.extend(_COLUMN_LABEL.sub("", str(v)) for v in values)
+    return fold(" ".join(parts))
 
 
 def _title_parts(title: str) -> list[str]:
