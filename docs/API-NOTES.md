@@ -53,6 +53,32 @@ sends. Observed 2026-10-11, about 60 requests in all.
 - `robots.txt`: `User-agent: *`, an empty `Disallow`, `Crawl-delay: 120`,
   `Disallow: /cgi-bin/`.
 
+### Made-up rows (observed 2026-12-10)
+
+- A client Geneteka has taken for a robot still gets HTTP 200 and JSON of
+  the usual shape, but the rows are invented. Recorded in
+  `tests/fixtures/gt_s_podlaskie_kowalski_decoy.json` (trimmed to 8 rows):
+  marriages, `w=10pl`, `search_lastname=Kowalski`, `exac=1`, 1880-1900.
+- Signs, all on the same page: no row names a Kowalski or Kowalska, even
+  with `exac=1`; surnames from a small pool repeat (Tomczak, Szuwalski,
+  Brzostowski, Kwiatkowski); the places are from other regions (Płock,
+  Przasnysz, Poznań under podlaskie); most years fall outside the span asked
+  for; entry numbers run past 1000; `recordsTotal` is a string in the tens
+  of thousands (`"39147"`), where the recorded genuine answers give a
+  number; the last
+  cell is `<img src="images/i.png" title=""><a href="#" ...>` with no notes,
+  custodian or id; and a marriages search gets rows laid out like births
+  (one given name, one surname, parents' names in the wrong columns).
+- Seen the same day from two networks (a data-centre host and a residential
+  line), for marriages and births, by plain `curl` with this project's
+  User-Agent and through the server. It persisted for hours; earlier
+  episodes seen by the author of this note lasted into the next day.
+- `geneteka_search` checks each page: when fewer than a fifth of its rows
+  (at least three rows) carry the searched surname's stem anywhere (a
+  person, a parent, a spouse, an other surname), it answers
+  `suspected_decoy`, withholds the rows and caches nothing. The coverage
+  list was unaffected on the day.
+
 ## The Poznań Project (poznan-project.psnc.pl)
 
 ### The form: `GET /`

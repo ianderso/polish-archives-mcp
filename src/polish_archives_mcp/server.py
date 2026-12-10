@@ -174,7 +174,13 @@ def _error(exc: BaseException) -> dict:
 def _site_error(exc: SiteError) -> dict:
     """What one site's failure means for the caller."""
     code = exc.code
-    if code in ("too_large", "not_an_image", "scan_unavailable", "unexpected_answer"):
+    if code in (
+        "too_large",
+        "not_an_image",
+        "scan_unavailable",
+        "unexpected_answer",
+        "suspected_decoy",
+    ):
         return {"error": code, "message": exc.detail}
     if code == "challenge":
         return {"error": "blocked", "message": exc.detail[:1].upper() + exc.detail[1:] + "."}
@@ -453,6 +459,24 @@ async def geneteka_search(
         )
         try:
             parsed = geneteka.parse_search(raw, bdm, url)
+            signs = geneteka.decoy_signs(parsed["rows"], [surname, surname2], year_from, year_to)
+            if signs:
+                names = " or ".join(repr(n.strip()) for n in (surname, surname2) if n.strip())
+                outside = (
+                    f", and {signs['outside_years']} fall outside the years asked for"
+                    if signs["outside_years"]
+                    else ""
+                )
+                raise SiteError(
+                    "suspected_decoy",
+                    f"Geneteka answered, but only {signs['with_surname']} of the "
+                    f"{signs['rows']} rows on this page name anyone called {names}{outside}. "
+                    "Geneteka has been seen serving made-up rows like these to a client it "
+                    "takes for a robot. The rows are withheld and not cached: they are not "
+                    "evidence, and this is not a result. Stop searching Geneteka for a while "
+                    f"(hours, sometimes a day), or open the search in a browser: {public}",
+                    url=url,
+                )
         except SiteError as exc:
             http.forget(url)
             http.note_error(exc)
